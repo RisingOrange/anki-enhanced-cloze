@@ -79,10 +79,10 @@ def add_or_update_model() -> None:
     cur_front = model["tmpls"][0]["qfmt"]
 
     # Anki raises an error when saving a template that references a missing field.
-    # Without the separator the whole front template gets replaced, and that uses all fields.
+    # Without a version or the separator the whole front template gets replaced, and that uses all fields.
     required_fields = (
         REQUIRED_FIELDS
-        if seperator in cur_front
+        if current_version() is not None and seperator in cur_front
         else mw.col.models.field_names(enhanced_cloze())
     )
     field_names = mw.col.models.field_names(model)

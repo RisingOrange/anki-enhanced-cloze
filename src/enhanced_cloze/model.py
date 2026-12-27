@@ -7,7 +7,7 @@ from aqt.gui_hooks import profile_did_open, sync_did_finish
 from aqt.utils import askUser
 
 from .config import conf
-from .constants import MODEL_NAME, NOTE_TYPE_DIR, UPDATE_MSG
+from .constants import MODEL_NAME, NOTE_TYPE_DIR, REQUIRED_FIELDS, UPDATE_MSG
 from .note_type.model import enhancedModel
 
 try:
@@ -75,14 +75,26 @@ def add_or_update_model() -> None:
     if not _new_version_available():
         return
 
+    seperator = "<!-- ENHANCED_CLOZE -->"
+    cur_front = model["tmpls"][0]["qfmt"]
+
+    # Anki raises an error when saving a template that references a missing field.
+    # Without the separator the whole front template gets replaced, and that uses all fields.
+    required_fields = (
+        REQUIRED_FIELDS
+        if seperator in cur_front
+        else mw.col.models.field_names(enhanced_cloze())
+    )
+    field_names = mw.col.models.field_names(model)
+    if any(field not in field_names for field in required_fields):
+        return
+
     if current_version() is None:
         update_from_unnamed_version()
         return
 
     # for the front template, update the code part, the version number and the config on the front template,
     # keep the rest as it is so that users can customize the other parts of the template
-    seperator = "<!-- ENHANCED_CLOZE -->"
-    cur_front = model["tmpls"][0]["qfmt"]
     incoming_front = enhanced_cloze()["tmpls"][0]["qfmt"]
 
     cur_sep_m = re.search(seperator, cur_front)

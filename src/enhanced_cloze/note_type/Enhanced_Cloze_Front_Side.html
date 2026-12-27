@@ -423,7 +423,15 @@
         function insertRevealAllButton() {
             // the option is missing on note types whose config section was customized
             if (typeof showRevealAllButton !== "undefined" && !showRevealAllButton) return
-            if (!window.matchMedia("(any-pointer: coarse)").matches) return
+
+            // Desktop Anki can report a touchscreen on Wayland when there is none, so only the main pointer counts there.
+            // Elsewhere, older Android WebViews report touchscreens with stylus support as a fine pointer only,
+            // and iOS before 13 has no maxTouchPoints.
+            const isDesktopAnki = navigator.userAgent.includes("QtWebEngine")
+            const hasTouch = isDesktopAnki
+                ? window.matchMedia("(pointer: coarse)").matches
+                : navigator.maxTouchPoints > 0 || window.matchMedia("(any-pointer: coarse)").matches
+            if (!hasTouch) return
 
             const button = document.createElement("button")
             button.id = "reveal-all-clozes"

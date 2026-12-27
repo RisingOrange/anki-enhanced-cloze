@@ -15,7 +15,7 @@ from aqt.utils import askUser, qconnect, tooltip
 
 from .config import conf
 from .constants import MODEL_NAME
-from .model import add_or_update_model, enhanced_cloze
+from .model import add_or_update_model, enhanced_cloze, reset_model
 
 
 def setup_enhanced_cloze_menu() -> None:
@@ -50,10 +50,7 @@ def add_reset_notetype_action_to_menu(menu: QMenu) -> None:
             add_or_update_model()
             return
 
-        default_model = enhanced_cloze()
-        default_model["id"] = current_model["id"]
-        default_model["usn"] = -1  # triggers full sync
-        mw.col.models.update_dict(default_model)
+        reset_model(current_model)
         tooltip("Successfully reset Enhanced Cloze note type.")
 
     qconnect(action.triggered, on_triggered)

@@ -1,6 +1,6 @@
 import re
 from copy import deepcopy
-from typing import Dict, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from aqt import mw
 from aqt.gui_hooks import profile_did_open, sync_did_finish
@@ -192,6 +192,45 @@ def update_from_unnamed_version() -> None:
 
     load_enhanced_cloze(model)
     mm.update(model)
+
+
+def enhanced_cloze_for_reset(model: "NotetypeDict") -> "NotetypeDict":
+    """Return the default note type, set up to replace the passed one without losing contents of notes."""
+    default_model = enhanced_cloze()
+    default_model["id"] = model["id"]
+    default_model["flds"] = _fields_for_reset(model["flds"], default_model["flds"])
+    return default_model
+
+
+def _fields_for_reset(
+    current_fields: List[Dict], default_fields: List[Dict]
+) -> List[Dict]:
+    """Return the default fields, followed by the custom fields of the user.
+
+    Anki fills each field with the content of the field that had the position `ord` before the change.
+    It adds fields without an `ord` as empty fields and deletes the content of fields that are left out.
+    """
+    # Anki treats field names that only differ in case as the same name
+    default_names = [field["name"].lower() for field in default_fields]
+    sources = {field["name"].lower(): field for field in current_fields}
+    for default_name, field in zip(default_names, current_fields):
+        name = field["name"].lower()
+        # An unknown field in the position of a missing default field is most likely that field, renamed.
+        # Cloze99 is excluded because the add-on overwrites its content.
+        if (
+            default_name not in sources
+            and default_name != "cloze99"
+            and name not in default_names
+        ):
+            sources[default_name] = sources.pop(name)
+
+    result = []
+    for default_field in default_fields:
+        source = sources.pop(default_field["name"].lower(), {})
+        kept = {key: source[key] for key in ("ord", "id") if key in source}
+        result.append({**default_field, "ord": None, **kept})
+
+    return result + list(sources.values())
 
 
 def enhanced_cloze() -> "NotetypeDict":

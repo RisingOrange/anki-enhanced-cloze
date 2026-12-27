@@ -15,7 +15,7 @@ from aqt.utils import askUser, qconnect, tooltip
 
 from .config import conf
 from .constants import MODEL_NAME
-from .model import add_or_update_model, enhanced_cloze
+from .model import add_or_update_model, enhanced_cloze, enhanced_cloze_for_reset
 
 
 def setup_enhanced_cloze_menu() -> None:
@@ -50,11 +50,16 @@ def add_reset_notetype_action_to_menu(menu: QMenu) -> None:
             add_or_update_model()
             return
 
-        default_model = enhanced_cloze()
-        default_model["id"] = current_model["id"]
-        default_model["usn"] = -1  # triggers full sync
-        mw.col.models.update_dict(default_model)
-        tooltip("Successfully reset Enhanced Cloze note type.")
+        # not available on Anki versions before 2.1.45
+        from aqt.operations.notetype import update_notetype_legacy
+
+        # Running this as an operation makes open editors reload their note. Otherwise they would save it
+        # with the old field order.
+        update_notetype_legacy(
+            parent=mw, notetype=enhanced_cloze_for_reset(current_model)
+        ).success(
+            lambda _: tooltip("Successfully reset Enhanced Cloze note type.")
+        ).run_in_background()
 
     qconnect(action.triggered, on_triggered)
 

@@ -7,6 +7,10 @@ MODEL_NAME = "Enhanced Cloze 2.1 v2"
 ANKI_VERSION = Version(anki_version)
 NOTE_TYPE_DIR = Path(__file__).parent / "note_type"
 
+# Fields used by the template parts that every update overwrites. Users can remove or rename them.
+# Note, Mnemonics and Extra are only used in the part of the front template that users can customize.
+REQUIRED_FIELDS = ("Content", "Cloze99")
+
 
 UPDATE_MSG = f"""\
 Do you want to update the <b>{MODEL_NAME}</b> note type?<br><br>\

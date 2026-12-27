@@ -1,4 +1,4 @@
-<!-- VERSION 1.14 -->
+<!-- VERSION 1.15 -->
 <script>
     var scrollToClozeOnToggle = true
     var animateScroll = true
@@ -7,6 +7,7 @@
     var underlineRevealedGenuineClozes = true
     var revealPseudoClozesByDefault = false
     var swapLeftAndRightBorderActions = false
+    var showRevealAllButton = true
     var revealNextGenuineClozeShortcut = "J"
     var revealAllGenuineClozesShortcut = "Shift+J"
     var revealNextPseudoClozeShortcut = "N"
@@ -128,6 +129,7 @@
         setupClozeEvents()
         setupEditFieldDuringReview()
         insertStyling()
+        insertRevealAllButton()
 
         function prepareEnhancedClozesData() {
             var content = document.getElementById("enhanced-cloze-content").innerHTML
@@ -189,8 +191,20 @@
         }
 
         function maybeScrollToFirstGenuineCloze() {
-            if ($('.genuine-cloze').length != 0) {
-                maybeScrollToCloze($('.genuine-cloze').first().get(0));
+            const firstCloze = $('.genuine-cloze').get(0)
+            if (!firstCloze) return
+
+            if (animateScroll) {
+                maybeScrollToCloze(firstCloze)
+                return
+            }
+
+            // Anki scrolls to the top right after running the card's scripts, so an instant scroll has to wait for that.
+            const scroll = () => setTimeout(() => maybeScrollToCloze(firstCloze), 0)
+            if (document.readyState === "complete") {
+                scroll()
+            } else {
+                window.addEventListener("load", scroll, { once: true })
             }
         }
 
@@ -226,6 +240,8 @@
             $(document).on('click', '#show-one-cloze-right', function (event) {
                 revealOneClozeOfAType(swapLeftAndRightBorderActions ? "genuine" : "pseudo");
             });
+
+            $(document).on('click', '#reveal-all-clozes', revealAllClozes);
         }
 
         function setupIOsClozeClickEvents() {
@@ -254,6 +270,7 @@
                     revealOneClozeOfAType(swapLeftAndRightBorderActions ? "genuine" : "pseudo");
                 }
             )
+            addMobileClickHandler('#reveal-all-clozes', revealAllClozes)
         }
 
         function addMobileClickHandler(selector, callback) {
@@ -358,12 +375,31 @@
             mainSection = document.getElementById("main-section")
             style = document.createElement("style")
 
-            // this css is also in the css file, but inserting the css here is easier than updating the css file for all users
+            // note type updates don't touch the css of existing users, so css that everyone needs has to be inserted here
             style.id = "enhanced-clozes-style"
             style.innerHTML = `
                 .disable-select {
                     -webkit-touch-callout: none;
                     user-select: none;
+                }
+
+                #reveal-all-clozes {
+                    display: block;
+                    position: sticky;
+                    bottom: 10px;
+                    z-index: 10;
+                    margin: 10px 30px 0 auto;
+                    padding: 6px 12px;
+                    border: none;
+                    border-radius: 6px;
+                    background: #4285f4;
+                    color: white;
+                    font: 15px sans-serif;
+                    cursor: pointer;
+                }
+
+                #main-section:not(:has([show-state="hint"])) #reveal-all-clozes {
+                    display: none;
                 }
             `
 
@@ -382,6 +418,33 @@
                 }`
             }
             mainSection.insertBefore(style, mainSection.children[0])
+        }
+
+        function insertRevealAllButton() {
+            // the option is missing on note types whose config section was customized
+            if (typeof showRevealAllButton !== "undefined" && !showRevealAllButton) return
+
+            // Desktop Anki can report a touchscreen on Wayland when there is none, so only the main pointer counts there.
+            // Elsewhere, older Android WebViews report touchscreens with stylus support as a fine pointer only,
+            // and iOS before 13 has no maxTouchPoints.
+            const isDesktopAnki = navigator.userAgent.includes("QtWebEngine")
+            const hasTouch = isDesktopAnki
+                ? window.matchMedia("(pointer: coarse)").matches
+                : navigator.maxTouchPoints > 0 || window.matchMedia("(any-pointer: coarse)").matches
+            if (!hasTouch) return
+
+            const button = document.createElement("button")
+            button.id = "reveal-all-clozes"
+            button.type = "button"
+            button.className = "disable-select"
+            button.textContent = "Reveal all"
+            document.getElementById("main-section").appendChild(button)
+        }
+
+        function revealAllClozes() {
+            $('[show-state="hint"]').each(function (index, elem) {
+                toggleCloze(elem, "answer")
+            })
         }
 
         function revealOneClozeOfAType(clozeType) {
@@ -407,7 +470,7 @@
                 console.log(`clozeType has unexpected value: ${clozeType}`)
             }
 
-            var allRevealed = !$(`.${clozeType}-cloze[show-state="hint"`).length
+            var allRevealed = !$(`.${clozeType}-cloze[show-state="hint"]`).length
             $(`.${clozeType}-cloze`).each(function (index, elem) {
                 toggleCloze(elem, allRevealed ? "hint" : "answer");
             })
@@ -521,10 +584,6 @@
             return ['ControlLeft', 'MetaLeft'].includes(keycode)
         }
 
-        function showNextElement(elem) {
-            $(elem).next().show(0);
-        };
-
         async function maybeInjectJquery() {
             if (typeof jQuery === "undefined") {
                 await injectScript("_jquery.min.js");
@@ -546,19 +605,19 @@
 
     }
 
+    // This function has to be global because the section headers call it from their onclick attributes
+    function showNextElement(elem) {
+        $(elem).next().show(0);
+    }
+
     // This function is defined outside of enhancedClozesMain because it is used on the back side of the card as well
     function toggleCloze(elem, displayOption) {
 
         if (elem == null) return
 
-        // if the element is not a cloze get its ancestor cloze
-        if (elem.classList.contains("genuine-cloze") || elem.classList.contains("pseudo-cloze"))
-            cloze = elem
-        else {
-            cloze = $(elem).closest(".genuine-cloze")
-            if (cloze == null)
-                cloze = $(elem).closest(".pseudo-cloze")
-        }
+        // elem can be an element inside of a cloze, for example an image
+        const cloze = elem.closest(".genuine-cloze, .pseudo-cloze")
+        if (cloze == null) return
 
         var index = $(cloze).attr('index');
         var answer = enhancedClozesData["answers"][index]

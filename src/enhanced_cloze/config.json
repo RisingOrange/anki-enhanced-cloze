@@ -9,5 +9,6 @@
     "revealAllGenuineClozesShortcut": "Shift+J",
     "revealNextPseudoClozeShortcut": "N",
     "revealAllPseudoClozesShortcut": "Shift+N",
-    "swapLeftAndRightBorderActions": false
+    "swapLeftAndRightBorderActions": false,
+    "showRevealAllButton": true
 }

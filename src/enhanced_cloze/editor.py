@@ -7,7 +7,7 @@ from aqt.editor import Editor
 from aqt.gui_hooks import editor_did_init_shortcuts
 from aqt.qt import Qt
 
-from .constants import ANKI_VERSION, MODEL_NAME
+from .constants import ANKI_VERSION, MODEL_NAME, REQUIRED_FIELDS
 from .lib.packaging.version import Version  # type: ignore
 
 
@@ -19,6 +19,9 @@ def maybe_fill_in_or_remove_cloze99(note: Note) -> None:
         return [int(re.sub(r"\D", "", x)) for x in set(cloze_start_matches)]
 
     if note and note.note_type()["name"] == MODEL_NAME:
+        if any(field not in note for field in REQUIRED_FIELDS):
+            return
+
         if in_use_clozes():
             note["Cloze99"] = ""
         else:

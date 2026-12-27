@@ -194,11 +194,12 @@ def update_from_unnamed_version() -> None:
     mm.update(model)
 
 
-def reset_model(model: "NotetypeDict") -> None:
+def enhanced_cloze_for_reset(model: "NotetypeDict") -> "NotetypeDict":
+    """Return the default note type, set up to replace the passed one without losing contents of notes."""
     default_model = enhanced_cloze()
     default_model["id"] = model["id"]
     default_model["flds"] = _fields_for_reset(model["flds"], default_model["flds"])
-    mw.col.models.update_dict(default_model)
+    return default_model
 
 
 def _fields_for_reset(
@@ -209,21 +210,23 @@ def _fields_for_reset(
     Anki fills each field with the content of the field that had the position `ord` before the change.
     It adds fields without an `ord` as empty fields and deletes the content of fields that are left out.
     """
-    default_names = [field["name"] for field in default_fields]
-    sources = {field["name"]: field for field in current_fields}
+    # Anki treats field names that only differ in case as the same name
+    default_names = [field["name"].lower() for field in default_fields]
+    sources = {field["name"].lower(): field for field in current_fields}
     for default_name, field in zip(default_names, current_fields):
+        name = field["name"].lower()
         # An unknown field in the position of a missing default field is most likely that field, renamed.
         # Cloze99 is excluded because the add-on overwrites its content.
         if (
             default_name not in sources
-            and default_name != "Cloze99"
-            and field["name"] not in default_names
+            and default_name != "cloze99"
+            and name not in default_names
         ):
-            sources[default_name] = sources.pop(field["name"])
+            sources[default_name] = sources.pop(name)
 
     result = []
     for default_field in default_fields:
-        source = sources.pop(default_field["name"], {})
+        source = sources.pop(default_field["name"].lower(), {})
         kept = {key: source[key] for key in ("ord", "id") if key in source}
         result.append({**default_field, "ord": None, **kept})
 

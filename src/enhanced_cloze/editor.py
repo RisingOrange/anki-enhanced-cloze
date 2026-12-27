@@ -19,6 +19,10 @@ def maybe_fill_in_or_remove_cloze99(note: Note) -> None:
         return [int(re.sub(r"\D", "", x)) for x in set(cloze_start_matches)]
 
     if note and note.note_type()["name"] == MODEL_NAME:
+        # users can remove or rename the fields of the note type
+        if "Content" not in note or "Cloze99" not in note:
+            return
+
         if in_use_clozes():
             note["Cloze99"] = ""
         else:

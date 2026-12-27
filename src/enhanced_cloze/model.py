@@ -131,6 +131,12 @@ def add_or_update_model() -> None:
             "var swapLeftAndRightBorderActions = false",
             "revealPseudoClozesByDefault",
         )
+        new_front = maybe_add_config_option(
+            new_front,
+            "showRevealAllButton",
+            "var showRevealAllButton = true",
+            "swapLeftAndRightBorderActions",
+        )
         model["tmpls"][0]["qfmt"] = new_front
 
     # update the back template

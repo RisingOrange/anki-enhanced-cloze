@@ -65,6 +65,7 @@ def _general_tab(conf_window: ConfigWindow) -> None:
     tab.text("Cloze Behavior", bold=True)
     tab.checkbox("showHintsForPseudoClozes", "Show hints for pseudo clozes")
     tab.checkbox("revealPseudoClozesByDefault", "Reveal pseudo clozes by default")
+    tab.checkbox("showRevealAllButton", 'Show "Reveal all" button on touch devices')
     tab.hseparator()
     tab.space(8)
 

@@ -7,7 +7,13 @@ from aqt.gui_hooks import profile_did_open, sync_did_finish
 from aqt.utils import askUser
 
 from .config import conf
-from .constants import MODEL_NAME, NOTE_TYPE_DIR, REQUIRED_FIELDS, UPDATE_MSG
+from .constants import (
+    BACK_TEMPLATE_VERSION,
+    MODEL_NAME,
+    NOTE_TYPE_DIR,
+    REQUIRED_FIELDS,
+    UPDATE_MSG,
+)
 from .note_type.model import enhancedModel
 
 try:
@@ -77,19 +83,21 @@ def add_or_update_model() -> None:
 
     seperator = "<!-- ENHANCED_CLOZE -->"
     cur_front = model["tmpls"][0]["qfmt"]
+    # Read this before changing the template: Anki can return the same dict again when a note type is looked up.
+    cur_version = current_version()
 
     # Anki raises an error when saving a template that references a missing field.
     # Without a version or the separator the whole front template gets replaced, and that uses all fields.
     required_fields = (
         REQUIRED_FIELDS
-        if current_version() is not None and seperator in cur_front
+        if cur_version is not None and seperator in cur_front
         else mw.col.models.field_names(enhanced_cloze())
     )
     field_names = mw.col.models.field_names(model)
     if any(field not in field_names for field in required_fields):
         return
 
-    if current_version() is None:
+    if cur_version is None:
         update_from_unnamed_version()
         return
 
@@ -151,8 +159,9 @@ def add_or_update_model() -> None:
         )
         model["tmpls"][0]["qfmt"] = new_front
 
-    # update the back template
-    model["tmpls"][0]["afmt"] = enhanced_cloze()["tmpls"][0]["afmt"]
+    # Keep the user's back template unless the add-on has changed it since their version.
+    if cur_version < BACK_TEMPLATE_VERSION:
+        model["tmpls"][0]["afmt"] = enhanced_cloze()["tmpls"][0]["afmt"]
 
     mw.col.models.update_dict(model)
 
@@ -160,21 +169,25 @@ def add_or_update_model() -> None:
 def maybe_add_config_option(
     front: str, option_name: str, line_to_be_added: str, previous_option_name: str
 ) -> str:
-    # hacky way to add options to the CONFIG, the CONFIG being the section of the front template
-    # before the <!-- CONFIG END --> comment
-    # the text in to be added will be added after previous_option where previous_option
-    # is the name of a configuration variable
+    # Adds the line after the previous option in the config section, which ends at <!-- CONFIG END -->.
+    # Users can delete that comment and add their own scripts before the separator, so the fallback is the end
+    # of the script that declares the previous option.
 
     assert option_name in line_to_be_added
 
-    config_m = re.search(r"([\w\W]*?)<!-- CONFIG END -->", front)
+    config_m = re.match(r"([\w\W]*?)<!-- CONFIG END -->", front) or re.match(
+        rf"([\w\W]*?\bvar +{previous_option_name}\b[\w\W]*?)</script>", front
+    )
+    if not config_m:
+        return front
+
     config_str = config_m.group(1)
 
     if option_name in config_str:
         return front
 
     new_config_str = re.sub(
-        f"(?<=\n)(.*)(var +{previous_option_name}.+)\n",
+        rf"(?<=\n)(.*)(var +{previous_option_name}\b.+)\n",
         rf"\1\2\n\1{line_to_be_added}\n",
         config_str,
     )

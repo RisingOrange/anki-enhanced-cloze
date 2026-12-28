@@ -169,11 +169,9 @@ def add_or_update_model() -> None:
 def maybe_add_config_option(
     front: str, option_name: str, line_to_be_added: str, previous_option_name: str
 ) -> str:
-    # hacky way to add options to the CONFIG, the CONFIG being the section of the front template
-    # before the <!-- CONFIG END --> comment. If a user deleted that comment, it ends with the script that has
-    # the previous option.
-    # the text in to be added will be added after previous_option where previous_option
-    # is the name of a configuration variable
+    # Adds the line after the previous option in the config section, which ends at <!-- CONFIG END -->.
+    # Users can delete that comment and add their own scripts before the separator, so the fallback is the end
+    # of the script that declares the previous option.
 
     assert option_name in line_to_be_added
 
@@ -189,7 +187,7 @@ def maybe_add_config_option(
         return front
 
     new_config_str = re.sub(
-        f"(?<=\n)(.*)(var +{previous_option_name}.+)\n",
+        rf"(?<=\n)(.*)(var +{previous_option_name}\b.+)\n",
         rf"\1\2\n\1{line_to_be_added}\n",
         config_str,
     )

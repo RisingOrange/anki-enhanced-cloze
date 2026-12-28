@@ -11,6 +11,10 @@ NOTE_TYPE_DIR = Path(__file__).parent / "note_type"
 # Note, Mnemonics and Extra are only used in the part of the front template that users can customize.
 REQUIRED_FIELDS = ("Content", "Cloze99")
 
+# The note type version that last changed the back template. Updates from older versions replace the back template,
+# so set this to the new note type version whenever the back template changes.
+BACK_TEMPLATE_VERSION = (1, 13)
+
 
 UPDATE_MSG = f"""\
 Do you want to update the <b>{MODEL_NAME}</b> note type?<br><br>\

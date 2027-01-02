@@ -1,4 +1,4 @@
-<!-- VERSION 1.15 -->
+<!-- VERSION 1.16 -->
 <script>
     var scrollToClozeOnToggle = true
     var animateScroll = true
@@ -129,7 +129,7 @@
         setupClozeEvents()
         setupEditFieldDuringReview()
         insertStyling()
-        insertRevealAllButton()
+        insertRevealButton()
 
         function prepareEnhancedClozesData() {
             var content = document.getElementById("enhanced-cloze-content").innerHTML
@@ -241,7 +241,7 @@
                 revealOneClozeOfAType(swapLeftAndRightBorderActions ? "genuine" : "pseudo");
             });
 
-            $(document).on('click', '#reveal-all-clozes', revealAllClozes);
+            $(document).on('click', '#reveal-all-clozes', revealOthersOrAnswer);
         }
 
         function setupIOsClozeClickEvents() {
@@ -270,7 +270,7 @@
                     revealOneClozeOfAType(swapLeftAndRightBorderActions ? "genuine" : "pseudo");
                 }
             )
-            addMobileClickHandler('#reveal-all-clozes', revealAllClozes)
+            addMobileClickHandler('#reveal-all-clozes', revealOthersOrAnswer)
         }
 
         function addMobileClickHandler(selector, callback) {
@@ -397,10 +397,6 @@
                     font: 15px sans-serif;
                     cursor: pointer;
                 }
-
-                #main-section:not(:has([show-state="hint"])) #reveal-all-clozes {
-                    display: none;
-                }
             `
 
             if (underlineRevealedPseudoClozes) {
@@ -420,7 +416,7 @@
             mainSection.insertBefore(style, mainSection.children[0])
         }
 
-        function insertRevealAllButton() {
+        function insertRevealButton() {
             // the option is missing on note types whose config section was customized
             if (typeof showRevealAllButton !== "undefined" && !showRevealAllButton) return
 
@@ -437,12 +433,12 @@
             button.id = "reveal-all-clozes"
             button.type = "button"
             button.className = "disable-select"
-            button.textContent = "Reveal all"
             document.getElementById("main-section").appendChild(button)
+            updateRevealButton()
         }
 
-        function revealAllClozes() {
-            $('[show-state="hint"]').each(function (index, elem) {
+        function revealOthersOrAnswer() {
+            clozesToRevealNext().each(function (index, elem) {
                 toggleCloze(elem, "answer")
             })
         }
@@ -648,6 +644,8 @@
             $(cloze).html(hint);
         }
 
+        updateRevealButton()
+
         // rerun mathjax on the document so that the cloze text gets formatted
         // ... for MathJax 2
         try {
@@ -658,6 +656,21 @@
             MathJax.typesetPromise()
         } catch { }
 
+    }
+
+    // Returns the clozes that the next tap on the reveal button reveals
+    function clozesToRevealNext() {
+        const hiddenPseudoClozes = $('.pseudo-cloze[show-state="hint"]')
+        return hiddenPseudoClozes.length ? hiddenPseudoClozes : $('.genuine-cloze[show-state="hint"]')
+    }
+
+    function updateRevealButton() {
+        const button = document.getElementById("reveal-all-clozes")
+        if (!button) return
+
+        const clozes = clozesToRevealNext()
+        button.textContent = clozes.is(".pseudo-cloze") ? "Reveal others" : "Reveal answer"
+        button.style.display = clozes.length ? "" : "none"
     }
 
     enhancedClozesMain()
